@@ -131,7 +131,7 @@ def _run_cli(monkeypatch, tmp_path, fake):
         "ticker": "NVDA", "analysis_date": "2026-01-10",
         "analysts": [AnalystType.MARKET], "asset_type": "stock",
     })
-    monkeypatch.setattr(cli_run, "_build_run_config", lambda selections, checkpoint: {
+    monkeypatch.setattr(cli_run, "_build_run_config", lambda selections, checkpoint, research_only: {
         "data_cache_dir": str(tmp_path / "cache"), "results_dir": str(tmp_path / "results"),
     })
     monkeypatch.setattr(m.typer, "prompt", lambda *a, **k: "N")

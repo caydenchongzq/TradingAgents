@@ -52,7 +52,7 @@ def test_graph_construction_primes_tier_and_native_override_models(monkeypatch, 
     original_reflector_init = Reflector.__init__
     original_market_factory = original_factories["create_market_analyst"]
 
-    def observe_market_factory(llm):
+    def observe_market_factory(llm, research_only=False):
         # This factory runs during TradingAgentsGraph construction, before any
         # analyst can be scheduled. Its shared quick client must already have
         # a serialized cache entry.
@@ -60,7 +60,7 @@ def test_graph_construction_primes_tier_and_native_override_models(monkeypatch, 
         assert llm.inner is tier_models["quick"]
         assert "_serialized" in tier_models["quick"].__dict__
         market_factory_entered.append(True)
-        return original_market_factory(llm)
+        return original_market_factory(llm, research_only=research_only)
 
     graph_setup.create_market_analyst = observe_market_factory
     try:

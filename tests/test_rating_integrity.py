@@ -162,7 +162,7 @@ def test_the_cli_says_when_a_run_produced_no_usable_rating(monkeypatch, tmp_path
         "ticker": "NVDA", "analysis_date": "2026-01-10",
         "analysts": [AnalystType.MARKET], "asset_type": "stock",
     })
-    monkeypatch.setattr(cli_run, "_build_run_config", lambda s, c: {
+    monkeypatch.setattr(cli_run, "_build_run_config", lambda selections, checkpoint, research_only: {
         "data_cache_dir": str(tmp_path / "c"), "results_dir": str(tmp_path / "r")})
 
     cli_run.run_analysis()

@@ -1752,7 +1752,7 @@ def validate_candidate(decision: dict, stats: dict, label: str, attempt_path: Pa
                                        "status": "invalid", "error": str(exc)[:1000]})
         raise
     _append_attempt(attempt_path, {"event": "trade_validation_result", "label": label, "attempt_id": attempt_id,
-                                   "status": "valid"})
+                                   "status": "valid", "hold_target_corrections": result.get("hold_target_corrections", [])})
     return result
 
 
@@ -2048,9 +2048,16 @@ def _legacy_validate_trades(decision: dict, stats: dict) -> dict:
 
 def validate_trades(decision: dict, stats: dict) -> dict:
     """Use the deterministic fee/account validator, then retain legacy risk summaries."""
+    hold_target_corrections = {}
+    checked_decision = decision
     if decision.get("decision_contract_version") == 2:
-        validate_decision_contract(decision, stats)
-    effective = validate_account_trades(decision, stats, policy=stats.get("trade_policy"))
+        hold_target_corrections = validate_decision_contract(decision, stats)
+        if hold_target_corrections:
+            trades = list(decision["trades"])
+            for index, correction in hold_target_corrections.items():
+                trades[index] = {**trades[index], "target_shares": correction["target_shares"]}
+            checked_decision = {**decision, "trades": trades}
+    effective = validate_account_trades(checked_decision, stats, policy=stats.get("trade_policy"))
     holding_info = {p.get("ticker"): p for p in stats.get("positions", [])}
     candidate_info = {p.get("ticker"): p for p in stats.get("watchlist", [])}
     for row in effective.get("trades", []):
@@ -2107,6 +2114,9 @@ def validate_trades(decision: dict, stats: dict) -> dict:
         "validated": True,
         "execution_assumption": effective.get("execution_assumption"),
     })
+    if hold_target_corrections:
+        decision["trades"] = checked_decision["trades"]
+        risk_check["hold_target_corrections"] = list(hold_target_corrections.values())
     return risk_check
 
 

@@ -1,34 +1,49 @@
 {
   "seats": {
     "theme_scout": {
-      "model": "openai/gpt-6.1-terra",
-      "effort": "medium",
+      "model": "openai/gpt-6.2-sol",
+      "effort": null,
       "max_tokens": 12000
     },
-    "risk_aggressive": {
-      "effort": "medium"
+    "market": {
+      "model": "deepseek/deepseek-v4.1-flash"
     },
-    "risk_conservative": {
-      "model": "openai/gpt-6-luna",
-      "effort": "medium"
+    "sentiment": {
+      "model": "deepseek/deepseek-v4.1-flash"
     },
-    "risk_neutral": {
-      "effort": "medium"
+    "news": {
+      "model": "deepseek/deepseek-v4.1-flash"
     },
-    "portfolio_manager": {
+    "fundamentals": {
+      "model": "deepseek/deepseek-v4.1-flash"
+    },
+    "research_manager": {
+      "model": "deepseek/deepseek-v4.1-flash",
       "effort": "high"
     },
+    "risk_conservative": {
+      "model": "openai/gpt-6-luna"
+    },
+    "portfolio_manager": {
+      "model": "openai/gpt-6.2-sol",
+      "effort": "medium"
+    },
     "fm_manager": {
-      "model": "anthropic/claude-opus-5.5"
+      "model": "anthropic/claude-opus-5.5",
+      "effort": "medium",
+      "max_tokens": 48000
     },
     "fm_aggressive": {
-      "model": "openai/gpt-6.1-terra"
+      "model": "openai/gpt-6.2-sol",
+      "effort": null
     },
     "fm_conservative": {
-      "model": "openai/gpt-6.1-terra"
+      "model": "openai/gpt-6.2-sol",
+      "effort": null
     },
     "fm_neutral": {
-      "model": "openai/gpt-6.1-terra"
+      "model": "openai/gpt-6.2-sol",
+      "effort": null
     }
   }
 }

@@ -240,15 +240,30 @@ def main():
              "positions": [{"ticker": "AAA"}], "watchlist": [{"ticker": "NEW"}],
              "report_sources": {"NEW": {"source_profile": "missing", "status": "missing", "analysis_date": None}}}
     validate_decision_contract(_decision(), stats)
-    hold_with_deferred_intent = _decision()
-    hold_with_deferred_intent["trades"][0]["execution_intent"] = "deferred"
-    original_hold = json.loads(json.dumps(hold_with_deferred_intent))
-    try:
-        validate_decision_contract(hold_with_deferred_intent, stats)
-        raise AssertionError("HOLD with deferred intent was accepted")
-    except ValueError as exc:
-        assert "HOLD requires no execution intent and zero shares" in str(exc)
-    assert hold_with_deferred_intent == original_hold, "validation must not rewrite contradictory model output"
+    with tempfile.TemporaryDirectory(prefix="fm_hold_target_") as temp:
+        journal = Path(temp) / "response_attempts.jsonl"
+        correction = {"account_id": "acct", "ticker": "AAA", "original_target_shares": 17, "target_shares": 10}
+        for label in ("fm/draft", "fm/final"):
+            hold = _decision(target=17)
+            result = fm.validate_candidate(hold, stats, label, journal, attempt_id=label)
+            assert result["hold_target_corrections"] == [correction]
+            assert hold["trades"][0]["target_shares"] == result["trades"][0]["target_shares"] == 10
+            assert result["trades"][0]["effective_shares"] == 0
+        journal_rows = [json.loads(line) for line in journal.read_text().splitlines()]
+        assert [(row["label"], row["status"], row["hold_target_corrections"]) for row in journal_rows] == [
+            ("fm/draft", "valid", [correction]), ("fm/final", "valid", [correction]),
+        ]
+
+    for conflict in ({"execution_intent": "deferred"}, {"shares": 2}):
+        hold = _decision(target=17)
+        hold["trades"][0].update(conflict)
+        original_hold = json.loads(json.dumps(hold))
+        try:
+            fm.validate_trades(hold, stats)
+            raise AssertionError("HOLD with conflicting instructions was accepted")
+        except ValueError as exc:
+            assert "HOLD requires no execution intent and zero shares" in str(exc)
+        assert hold == original_hold, "validation must not rewrite contradictory model output"
 
     deferred_buy = _decision("BUY", target=12)
     deferred_buy["trades"][0].update(shares=2, execution_intent="deferred", condition="Only after support holds.")

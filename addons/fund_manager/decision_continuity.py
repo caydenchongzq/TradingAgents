@@ -421,8 +421,8 @@ def attach_position_results(decision: dict, stats: dict, validation: dict) -> li
     return results
 
 
-def validate_decision_contract(decision: dict, stats: dict) -> None:
-    """Reject omitted/contradictory coverage while leaving sizing judgment free."""
+def validate_decision_contract(decision: dict, stats: dict) -> dict[int, dict]:
+    """Validate the plan and identify HOLD targets that can be derived from the snapshot."""
     if not isinstance(decision, dict) or decision.get("decision_contract_version") != 2:
         raise ValueError("Fund manager decision contract version 2 is required")
     accounts = stats.get("accounts") or []
@@ -431,12 +431,14 @@ def validate_decision_contract(decision: dict, stats: dict) -> None:
     holding_quantities = {(str(account.get("account_id") or ""), str(pos.get("ticker") or "").upper()):
                           float(pos.get("quantity") or 0)
                           for account in accounts for pos in account.get("positions") or []}
+    observed_quantities = _observed_quantities(stats)
     holdings = set(holding_quantities)
     rows = decision.get("trades")
     if not isinstance(rows, list):
         raise ValueError("trades must be a list")
     identities = []
-    for row in rows:
+    hold_target_corrections = {}
+    for index, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError("each trade must be an object")
         account = str(row.get("account_id") or "")
@@ -479,7 +481,12 @@ def validate_decision_contract(decision: dict, stats: dict) -> None:
             if action == "SELL" and target >= current:
                 raise ValueError(f"{ticker}: SELL target must be below observed shares")
             if action == "HOLD" and abs(target - current) > 1e-9:
-                raise ValueError(f"{ticker}: HOLD target must match observed shares")
+                if identity not in observed_quantities or row.get("decision") not in {"keep", "pass"}:
+                    raise ValueError(f"{ticker}: HOLD target must match observed shares")
+                hold_target_corrections[index] = {
+                    "account_id": account, "ticker": ticker,
+                    "original_target_shares": target, "target_shares": observed_quantities[identity],
+                }
             if action == "BUY" and shares > target - current + 1e-9:
                 raise ValueError(f"{ticker}: proposed buy exceeds the stated target exposure")
             if action == "SELL" and shares > current - target + 1e-9:
@@ -518,3 +525,4 @@ def validate_decision_contract(decision: dict, stats: dict) -> None:
             raise ValueError(f"{ticker}: candidate evidence_date does not match saved evidence")
         if (disposition == "selected") != (ticker in buy_tickers):
             raise ValueError(f"{ticker}: selected status must match an account-scoped BUY")
+    return hold_target_corrections
