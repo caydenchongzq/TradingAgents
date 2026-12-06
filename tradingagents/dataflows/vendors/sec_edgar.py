@@ -23,6 +23,8 @@ import math
 import os
 import time
 from datetime import date, datetime
+from decimal import Decimal
+from html.parser import HTMLParser
 from pathlib import Path
 
 import requests
@@ -36,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 _TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 _FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
+_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
 
 # A filing history only changes when something new is filed, so one fetch per
 # company per day serves every date a run asks about.
@@ -120,14 +123,45 @@ def _fetch_json(url: str) -> dict:
         raise VendorUnavailableError("SEC EDGAR returned an unreadable response") from exc
 
 
-def _cached_json(url: str, name: str) -> dict:
+def _fetch_text(url: str) -> str:
+    try:
+        response = requests.get(url, headers={"User-Agent": _user_agent()}, timeout=30)
+        response.raise_for_status()
+        return response.text
+    except requests.RequestException as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        raise VendorUnavailableError(f"SEC EDGAR request failed ({status or type(exc).__name__})") from exc
+
+
+def _cached_text(url: str, name: str, validator=None) -> str:
     path = Path(get_config()["data_cache_dir"]) / "sec_edgar" / name
     if path.exists() and time.time() - path.stat().st_mtime < _CACHE_TTL_SECONDS:
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            content = path.read_text(encoding="utf-8")
+            if validator is None or validator(content):
+                return content
+        except OSError:
+            pass
+    content = _fetch_text(url)
+    if validator is not None and not validator(content):
+        raise VendorUnavailableError("SEC EDGAR returned an incomplete filing document")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    replace_file(path, lambda temp: Path(temp).write_text(content, encoding="utf-8"))
+    return content
+
+
+def _cached_json(url: str, name: str, validator=None) -> dict:
+    path = Path(get_config()["data_cache_dir"]) / "sec_edgar" / name
+    if path.exists() and time.time() - path.stat().st_mtime < _CACHE_TTL_SECONDS:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if validator is None or validator(data):
+                return data
         except ValueError:
             pass  # a truncated file is a miss, not a failure
     data = _fetch_json(url)
+    if validator is not None and not validator(data):
+        raise VendorUnavailableError("SEC EDGAR returned incomplete company submissions")
     path.parent.mkdir(parents=True, exist_ok=True)
     replace_file(path, lambda temp: Path(temp).write_text(json.dumps(data), encoding="utf-8"))
     return data
@@ -141,6 +175,317 @@ def cik_for(ticker: str) -> str | None:
         if entry.get("ticker", "").upper() == wanted:
             return f"{int(entry['cik_str']):010d}"
     return None
+
+
+_PROFILE_FACTS = {
+    "revenue": ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues",
+                "SalesRevenueNet"),
+    "net_income": ("NetIncomeLoss",),
+    "gross_profit": ("GrossProfit",),
+    "operating_cash_flow": (
+        "NetCashProvidedByUsedInOperatingActivities",
+    ),
+    "investing_cash_flow": ("NetCashProvidedByUsedInInvestingActivities",),
+    "capital_expenditure": ("PaymentsToAcquirePropertyPlantAndEquipment",),
+}
+
+
+def get_annual_facts(ticker: str, as_of_date: str | None = None) -> dict[str, list[dict]]:
+    """Return unscaled annual company facts with their filing provenance.
+
+    The same CIK map, cache, annual forms, filing cutoff and amendment ordering
+    used by the statement adapter apply here. Facts from different units are
+    retained as separate observations so consumers can reject incomparable data.
+    """
+    cutoff = as_of_date or datetime.now().strftime("%Y-%m-%d")
+    cik = cik_for(ticker)
+    if cik is None:
+        raise NoMarketDataError(ticker, ticker, "not a US SEC filer")
+    document = _cached_json(_FACTS_URL.format(cik=cik), f"CIK{cik}.json")
+    us_gaap = (document.get("facts") or {}).get("us-gaap")
+    if not us_gaap:
+        raise NoMarketDataError(ticker, ticker, "US filer with no us-gaap facts")
+
+    output = {}
+    for label, tags in _PROFILE_FACTS.items():
+        by_period: dict[tuple[str, str], dict] = {}
+        selected_tags = {}
+        for tag in tags:
+            for unit, observations in ((us_gaap.get(tag) or {}).get("units") or {}).items():
+                for item in observations:
+                    if item.get("filed", "") > cutoff or not item.get("filed"):
+                        continue
+                    if not item.get("form", "").startswith(_ANNUAL_FORMS):
+                        continue
+                    if _span_index(item, (_SPANS["annual"],)) is None:
+                        continue
+                    period = item.get("end")
+                    if not period:
+                        continue
+                    key = (period, unit)
+                    previous = by_period.get(key)
+                    if (previous is None or selected_tags[key] == tag
+                            and item["filed"] >= previous["filed"]):
+                        selected_tags[key] = tag
+                        by_period[key] = {
+                            "value": item["val"],
+                            "unit": unit,
+                            "period_start": item.get("start"),
+                            "period_end": period,
+                            "filed": item["filed"],
+                            "accession": item.get("accn"),
+                            "source_url": _filing_url(cik, item.get("accn")),
+                            "form": item.get("form"),
+                            "fiscal_year": item.get("fy"),
+                            "fiscal_period": item.get("fp"),
+                        }
+        output[label] = sorted(by_period.values(), key=lambda fact: (fact["period_end"], fact["unit"]))
+    return output
+
+
+_US_JURISDICTIONS = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
+    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "PR",
+    "GU", "VI", "AS", "MP", "US",
+}
+
+
+def _valid_submissions(data: dict) -> bool:
+    if not isinstance(data, dict):
+        return False
+    filings = data.get("filings")
+    if not isinstance(filings, dict):
+        return False
+    recent = filings.get("recent")
+    if (not isinstance(data.get("name"), str)
+            or not isinstance(data.get("stateOfIncorporation"), str)
+            or not isinstance(data.get("tickers"), list)
+            or not isinstance(data.get("exchanges"), list)
+            or not isinstance(recent, dict)):
+        return False
+    fields = ("form", "filingDate", "reportDate", "accessionNumber", "primaryDocument")
+    arrays = [recent.get(field) for field in fields]
+    return (
+        all(isinstance(values, list) for values in arrays)
+        and len({len(values) for values in arrays}) == 1
+        and all(isinstance(value, str) for values in arrays for value in values)
+        and all(isinstance(value, str) for value in data["tickers"] + data["exchanges"])
+    )
+
+
+def _valid_ticker_map(data: dict) -> bool:
+    if not isinstance(data, dict) or not data:
+        return False
+    for entry in data.values():
+        if not isinstance(entry, dict):
+            return False
+        try:
+            cik = int(entry.get("cik_str"))
+        except (TypeError, ValueError):
+            return False
+        if (cik <= 0 or not isinstance(entry.get("ticker"), str) or not entry["ticker"].strip()
+                or not isinstance(entry.get("title"), str) or not entry["title"].strip()):
+            return False
+    return True
+
+
+def _supported_sec_exchange(exchange: str) -> bool:
+    value = exchange.lower()
+    return any(name in value for name in ("nasdaq", "nyse", "cboe"))
+
+
+def _empty_company_identity() -> dict:
+    return {
+        "cik": None, "domestic": False, "jurisdiction": None, "security_title": None,
+        "entity_common_shares": None, "ticker_verified": False, "listed_tickers": [],
+        "listed_exchanges": [], "ticker_count": 0, "latest_annual_report_date": None,
+        "security_source_url": None, "submissions_url": None,
+    }
+
+
+def _valid_security_filing(document: str) -> bool:
+    lowered = document.lower()
+    return "dei:tradingsymbol" in lowered and "dei:security12btitle" in lowered
+
+
+def get_company_identity(ticker: str, as_of_date: str | None = None) -> dict:
+    """Return SEC evidence for a domestic filer and its listed security title."""
+    cutoff = as_of_date or datetime.now().strftime("%Y-%m-%d")
+    ticker_map = _cached_json(_TICKERS_URL, "company_tickers.json", validator=_valid_ticker_map)
+    wanted = ticker.strip().upper()
+    cik = next((f"{int(entry['cik_str']):010d}" for entry in ticker_map.values()
+                if entry["ticker"].upper() == wanted), None)
+    if cik is None:
+        return _empty_company_identity()
+    submissions_url = _SUBMISSIONS_URL.format(cik=cik)
+    submissions = _cached_json(
+        submissions_url, f"CIK{cik}-submissions.json", validator=_valid_submissions
+    )
+    jurisdiction = submissions.get("stateOfIncorporation")
+    listed_tickers = [str(value).upper() for value in submissions.get("tickers", [])]
+    listed_exchanges = submissions.get("exchanges", [])
+    domestic = jurisdiction in _US_JURISDICTIONS
+    ticker_verified = wanted in listed_tickers
+    listing_supported = any(_supported_sec_exchange(exchange) for exchange in listed_exchanges)
+    recent = (submissions.get("filings") or {}).get("recent") or {}
+    filings = []
+    forms = recent.get("form", [])
+    filing_dates = recent.get("filingDate", [])
+    report_dates = recent.get("reportDate", [])
+    accessions = recent.get("accessionNumber", [])
+    documents = recent.get("primaryDocument", [])
+    for index, form in enumerate(forms):
+        if form not in _ANNUAL_FORMS or index >= len(filing_dates) or filing_dates[index] > cutoff:
+            continue
+        if index < len(accessions) and index < len(documents):
+            report_date = report_dates[index] if index < len(report_dates) else None
+            filings.append((filing_dates[index], accessions[index], documents[index], report_date))
+    title = None
+    entity_shares = None
+    latest_report_date = None
+    filing_source_url = None
+    if filings and domestic and ticker_verified and listing_supported:
+        filed, accession, primary_document, latest_report_date = max(filings)
+        accession_path = accession.replace("-", "")
+        url = (f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession_path}/"
+               f"{primary_document}")
+        filing_source_url = url
+        html = _cached_text(
+            url, f"{accession_path}-{Path(primary_document).name}", validator=_valid_security_filing
+        )
+        title = _security_title_for_ticker(html, ticker)
+        entity_shares = _entity_shares_from_filing(html)
+        if entity_shares:
+            entity_shares["source_url"] = url
+            entity_shares["filed"] = filed
+            entity_shares["accession"] = accession
+    ticker_count = sum(
+        str(int(entry.get("cik_str", 0))).zfill(10) == cik
+        for entry in ticker_map.values()
+    )
+    return {
+        "cik": cik,
+        "entity_name": submissions.get("name"),
+        "domestic": domestic,
+        "jurisdiction": jurisdiction,
+        "security_title": title,
+        "entity_common_shares": entity_shares,
+        "security_source_url": filing_source_url,
+        "submissions_url": _SUBMISSIONS_URL.format(cik=cik),
+        "ticker_verified": ticker_verified,
+        "listed_tickers": listed_tickers,
+        "listed_exchanges": listed_exchanges,
+        "ticker_count": ticker_count,
+        "latest_annual_report_date": latest_report_date,
+    }
+
+
+class _FilingTableParser(HTMLParser):
+    """Collect inline XBRL security facts from a filing cover page."""
+
+    def __init__(self):
+        super().__init__()
+        self.inline_facts: list[dict[str, str]] = []
+        self.inline_fact: dict[str, str] | None = None
+        self.entity_share_facts: list[dict[str, str]] = []
+        self.entity_share_fact: dict[str, str] | None = None
+        self.contexts: dict[str, dict[str, object]] = {}
+        self.context_id: str | None = None
+        self.context_instant = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "ix:nonnumeric":
+            attributes = dict(attrs)
+            name = attributes.get("name", "")
+            if name in ("dei:TradingSymbol", "dei:Security12bTitle"):
+                self.inline_fact = {
+                    "name": name,
+                    "context_ref": attributes.get("contextref", ""),
+                    "value": "",
+                }
+        elif tag == "ix:nonfraction":
+            attributes = dict(attrs)
+            if attributes.get("name") == "dei:EntityCommonStockSharesOutstanding":
+                self.entity_share_fact = {
+                    "context_ref": attributes.get("contextref", ""),
+                    "scale": attributes.get("scale", "0"),
+                    "sign": attributes.get("sign", ""),
+                    "value": "",
+                }
+        elif tag == "xbrli:context":
+            self.context_id = dict(attrs).get("id")
+            if self.context_id:
+                self.contexts[self.context_id] = {"instant": None, "dimensioned": False}
+        elif tag.rsplit(":", 1)[-1] in ("explicitmember", "typedmember") and self.context_id:
+            self.contexts[self.context_id]["dimensioned"] = True
+        elif tag == "xbrli:instant" and self.context_id:
+            self.context_instant = True
+
+    def handle_data(self, data):
+        if self.inline_fact is not None:
+            self.inline_fact["value"] += data
+        if self.entity_share_fact is not None:
+            self.entity_share_fact["value"] += data
+        if self.context_instant and self.context_id and data.strip():
+            self.contexts[self.context_id]["instant"] = data.strip()
+
+    def handle_endtag(self, tag):
+        if tag == "ix:nonnumeric" and self.inline_fact is not None:
+            self.inline_fact["value"] = " ".join(self.inline_fact["value"].split())
+            self.inline_facts.append(self.inline_fact)
+            self.inline_fact = None
+        if tag == "ix:nonfraction" and self.entity_share_fact is not None:
+            self.entity_share_fact["value"] = " ".join(self.entity_share_fact["value"].split())
+            self.entity_share_facts.append(self.entity_share_fact)
+            self.entity_share_fact = None
+        if tag == "xbrli:instant":
+            self.context_instant = False
+        if tag == "xbrli:context":
+            self.context_id = None
+
+
+def _security_title_for_ticker(document: str, ticker: str) -> str | None:
+    parser = _FilingTableParser()
+    parser.feed(document)
+    wanted = ticker.strip().upper()
+    symbols = {fact["context_ref"] for fact in parser.inline_facts
+               if fact["context_ref"] and fact["name"] == "dei:TradingSymbol"
+               and fact["value"].upper() == wanted}
+    for fact in parser.inline_facts:
+        if (fact["context_ref"] and fact["name"] == "dei:Security12bTitle"
+                and fact["context_ref"] in symbols):
+            return fact["value"]
+    return None
+
+
+def _entity_shares_from_filing(document: str) -> dict | None:
+    parser = _FilingTableParser()
+    parser.feed(document)
+    candidates = []
+    for fact in parser.entity_share_facts:
+        context = parser.contexts.get(fact["context_ref"])
+        if not context or context["dimensioned"] or not context["instant"]:
+            continue
+        raw = fact["value"].replace(",", "").replace(" ", "")
+        try:
+            value = Decimal(raw) * (Decimal(10) ** int(fact["scale"]))
+        except (ArithmeticError, ValueError):
+            continue
+        if fact["sign"] == "-":
+            value = -value
+        if value > 0:
+            candidates.append({"value": int(value), "as_of": context["instant"]})
+    return max(candidates, key=lambda row: row["as_of"], default=None)
+
+
+def _filing_url(cik: str, accession: str | None) -> str | None:
+    if not accession:
+        return None
+    accession_number = accession.replace("-", "")
+    return (f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/"
+            f"{accession_number}/{accession}-index.html")
 
 
 def _span_index(fact: dict, spans: tuple[tuple[int, int], ...]) -> int | None:
