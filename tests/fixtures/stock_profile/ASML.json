@@ -1,0 +1,113 @@
+{
+  "cash": [
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_cash_from_investing_activities": -3777800000.0,
+      "net_cash_from_operating_activities": 12658500000.0,
+      "period_ending": "2025-12-31",
+      "purchase_of_plant_property_and_equipment": -1573600000.0,
+      "reported_currency": "EUR"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_cash_from_investing_activities": -2609300000.0,
+      "net_cash_from_operating_activities": 11166200000.0,
+      "period_ending": "2024-12-31",
+      "purchase_of_plant_property_and_equipment": -2067200000.0,
+      "reported_currency": "EUR"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_cash_from_investing_activities": -2689300000.0,
+      "net_cash_from_operating_activities": 5443400000.0,
+      "period_ending": "2023-12-31",
+      "purchase_of_plant_property_and_equipment": -2155600000.0,
+      "reported_currency": "EUR"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_cash_from_investing_activities": -1028900000.0,
+      "net_cash_from_operating_activities": 8486800000.0,
+      "period_ending": "2022-12-31",
+      "purchase_of_plant_property_and_equipment": -1281800000.0,
+      "reported_currency": "EUR"
+    }
+  ],
+  "cik": "0000937966",
+  "income": [
+    {
+      "cash_dividends_per_share": null,
+      "diluted_eps": 24.71,
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_income": 9609400000.0,
+      "operating_revenue": 32667300000.0,
+      "period_ending": "2025-12-31",
+      "reported_currency": "EUR",
+      "total_gross_profit": 17258000000.0,
+      "total_interest_expense": 118300000.0,
+      "total_operating_income": 11301400000.0,
+      "total_revenue": 32667300000.0,
+      "weighted_ave_diluted_shares_os": 388900000
+    },
+    {
+      "cash_dividends_per_share": 6.4,
+      "diluted_eps": 19.24,
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_income": 7571600000.0,
+      "operating_revenue": 28262900000.0,
+      "period_ending": "2024-12-31",
+      "reported_currency": "EUR",
+      "total_gross_profit": 14492000000.0,
+      "total_interest_expense": 162600000.0,
+      "total_operating_income": 9022600000.0,
+      "total_revenue": 28262900000.0,
+      "weighted_ave_diluted_shares_os": 393600000
+    },
+    {
+      "cash_dividends_per_share": 6.1,
+      "diluted_eps": 19.89,
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_income": 7839000000.0,
+      "operating_revenue": 27558500000.0,
+      "period_ending": "2023-12-31",
+      "reported_currency": "EUR",
+      "total_gross_profit": 14136100000.0,
+      "total_interest_expense": 152700000.0,
+      "total_operating_income": 9042300000.0,
+      "total_revenue": 27558500000.0,
+      "weighted_ave_diluted_shares_os": 394100000
+    },
+    {
+      "cash_dividends_per_share": 5.8,
+      "diluted_eps": 14.13,
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_income": 5624200000.0,
+      "operating_revenue": 21173400000.0,
+      "period_ending": "2022-12-31",
+      "reported_currency": "EUR",
+      "total_gross_profit": 10700100000.0,
+      "total_interest_expense": 60800000.0,
+      "total_operating_income": 6500700000.0,
+      "total_revenue": 21173400000.0,
+      "weighted_ave_diluted_shares_os": 398000000
+    }
+  ],
+  "profile": {
+    "currency": "EUR",
+    "exchange": "NMS",
+    "longName": "ASML Holding N.V.",
+    "marketCap": 250000000000,
+    "quoteType": "EQUITY",
+    "symbol": "ASML"
+  },
+  "source": "OpenBB equity/fundamental statements, SEC provider, captured for plan T1",
+  "ticker": "ASML"
+}

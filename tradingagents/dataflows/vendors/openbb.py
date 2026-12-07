@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urljoin
 
 import requests
@@ -20,24 +23,61 @@ class OpenBBProviderError(OpenBBError):
     """OpenBB returned data from a provider other than the requested one."""
 
 
-_TIMEOUT = (2.0, 8.0)
+_CONNECT_TIMEOUT = 3.0
+_READ_TIMEOUT = 30.0
+_JOB_TIMEOUT = 150.0
+_RETRIES = 1
+_DEADLINE: ContextVar[float | None] = ContextVar("openbb_deadline", default=None)
 
 
 def _base_url() -> str:
     return os.getenv("OPENBB_API_URL", "http://127.0.0.1:6900").rstrip("/")
 
 
+@contextmanager
+def job_deadline(seconds: float = _JOB_TIMEOUT):
+    """Share one monotonic request deadline across a profile refresh."""
+    token = _DEADLINE.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _DEADLINE.reset(token)
+
+
+def _remaining_timeout() -> tuple[float, float]:
+    deadline = _DEADLINE.get()
+    if deadline is None:
+        return _CONNECT_TIMEOUT, _READ_TIMEOUT
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise OpenBBUnavailableError("OpenBB job timed out")
+    connect = min(_CONNECT_TIMEOUT, remaining / 2 if remaining <= _CONNECT_TIMEOUT * 2 else remaining)
+    read = min(_READ_TIMEOUT, max(0.001, remaining - connect))
+    return connect, read
+
+
 def _request(route: str, **params) -> tuple[dict | list, str | None]:
     url = urljoin(f"{_base_url()}/api/v1/", route.lstrip("/"))
-    try:
-        response = requests.get(
-            url, params=params, timeout=_TIMEOUT, allow_redirects=False
-        )
-    except requests.RequestException as exc:
-        raise OpenBBUnavailableError("OpenBB could not be reached") from exc
-
-    if response.status_code in (502, 503, 504):
-        raise OpenBBUnavailableError(f"OpenBB is unavailable ({response.status_code})")
+    for attempt in range(_RETRIES + 1):
+        timeout = _remaining_timeout()
+        try:
+            response = requests.get(
+                url, params=params, timeout=timeout, allow_redirects=False
+            )
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            if attempt < _RETRIES:
+                continue
+            _remaining_timeout()
+            raise OpenBBUnavailableError("OpenBB could not be reached") from exc
+        if response.status_code in (502, 503, 504):
+            if attempt < _RETRIES:
+                continue
+            _remaining_timeout()
+            raise OpenBBUnavailableError(
+                f"OpenBB is unavailable ({response.status_code})"
+            )
+        break
+    _remaining_timeout()
     if response.status_code == 204:
         return [], None
     try:
@@ -86,7 +126,12 @@ def equity_quote(symbol: str) -> tuple[dict, str | None]:
 
 
 def sec_cik(symbol: str) -> tuple[str | None, str | None]:
-    results, provider = _request("sec/cik_map", symbol=symbol, provider="sec")
+    try:
+        results, provider = _request("sec/cik_map", symbol=symbol, provider="sec")
+    except OpenBBError as exc:
+        if str(exc) == f"Symbol '{symbol}' not found in SEC database.":
+            return None, None
+        raise
     _require_provider(provider, "sec")
     if isinstance(results, list):
         results = results[0] if results and isinstance(results[0], dict) else {}
@@ -94,55 +139,85 @@ def sec_cik(symbol: str) -> tuple[str | None, str | None]:
     return (str(cik).zfill(10) if cik else None), provider
 
 
-def sec_filing_headers(url: str) -> tuple[dict, str | None]:
-    if not url.startswith("https://www.sec.gov/Archives/edgar/data/"):
-        raise OpenBBError("OpenBB SEC filing URL is outside the SEC archive")
-    results, provider = _request("sec/filing_headers", url=url, provider="sec")
+def sec_symbol_map(cik: str) -> tuple[str | None, str | None]:
+    results, provider = _request("sec/symbol_map", query=cik, provider="sec")
     _require_provider(provider, "sec")
     if isinstance(results, list):
         results = results[0] if results and isinstance(results[0], dict) else {}
-    if not isinstance(results, dict):
-        raise OpenBBError("OpenBB returned invalid SEC filing headers")
-    return results, provider
+    symbol = results.get("symbol") if isinstance(results, dict) else None
+    return (symbol.upper() if isinstance(symbol, str) and symbol else None), provider
 
 
-def sec_company_facts(symbol: str, fact: str) -> tuple[list[dict], str | None]:
+
+
+
+
+def sec_statements(symbol: str, statement: str, limit: int = 20) -> tuple[list[dict], str | None]:
     results, provider = _request(
-        "equity/compare/company_facts", symbol=symbol, fact=fact, provider="sec"
+        f"equity/fundamental/{statement}", provider="sec", symbol=symbol,
+        period="annual", limit=limit, pit_mode=True,
     )
     _require_provider(provider, "sec")
-    if isinstance(results, dict):
-        results = [results]
-    if not all(isinstance(item, dict) for item in results):
-        raise OpenBBError("OpenBB returned invalid company facts")
-    return results, provider
+    return _rows(results, "SEC statements"), provider
+
+
+def yfinance_statements(symbol: str, statement: str, limit: int = 5) -> tuple[list[dict], str | None]:
+    results, provider = _request(
+        f"equity/fundamental/{statement}", provider="yfinance", symbol=symbol,
+        period="annual", limit=limit,
+    )
+    _require_provider(provider, "yfinance")
+    return _rows(results, "yfinance statements"), provider
+
+
+def equity_eps_estimates(symbol: str) -> tuple[list[dict], str | None]:
+    results, provider = _request(
+        "yfinance/estimates/earnings", symbol=symbol, provider="yfinance"
+    )
+    _require_provider(provider, "yfinance")
+    return _rows(results, "EPS estimates"), provider
+
+
+def equity_historical_market_cap(
+    symbol: str, start_date: str, end_date: str
+) -> tuple[list[dict], str | None]:
+    results, provider = _request(
+        "equity/historical_market_cap", symbol=symbol, start_date=start_date,
+        end_date=end_date, provider="yfinance",
+    )
+    _require_provider(provider, "yfinance")
+    return _rows(results, "historical market capitalization"), provider
 
 
 def equity_dividends(
     symbol: str, start_date: str, end_date: str
 ) -> tuple[list[dict], str | None]:
-    results, provider = _request(
-        "equity/fundamental/dividends", symbol=symbol, start_date=start_date,
-        end_date=end_date, provider="yfinance",
-    )
+    try:
+        results, provider = _request(
+            "equity/fundamental/dividends", symbol=symbol, start_date=start_date,
+            end_date=end_date, provider="yfinance",
+        )
+    except OpenBBError as exc:
+        if "No dividend data found" not in str(exc):
+            raise
+        return [], "yfinance"
     _require_provider(provider, "yfinance")
     return _rows(results, "dividends"), provider
 
 
 def equity_historical_splits(symbol: str) -> tuple[list[dict], str | None]:
-    results, provider = _request(
-        "equity/fundamental/historical_splits", symbol=symbol, provider="yfinance"
-    )
+    try:
+        results, provider = _request(
+            "equity/fundamental/historical_splits", symbol=symbol, provider="yfinance"
+        )
+    except OpenBBError as exc:
+        if "No split data found" not in str(exc):
+            raise
+        return [], "yfinance"
     _require_provider(provider, "yfinance")
     return _rows(results, "historical splits"), provider
 
 
-def equity_historical_eps(symbol: str) -> tuple[list[dict], str | None]:
-    results, provider = _request(
-        "equity/fundamental/historical_eps", symbol=symbol, provider="yfinance"
-    )
-    _require_provider(provider, "yfinance")
-    return _rows(results, "historical EPS"), provider
 
 
 def equity_historical_prices(

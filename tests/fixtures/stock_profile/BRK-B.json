@@ -1,0 +1,97 @@
+{
+  "cash": [
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_cash_from_investing_activities": -44487000000.0,
+      "net_cash_from_operating_activities": 45969000000.0,
+      "period_ending": "2025-12-31",
+      "purchase_of_plant_property_and_equipment": -20927000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_cash_from_investing_activities": -10287000000.0,
+      "net_cash_from_operating_activities": 30592000000.0,
+      "period_ending": "2024-12-31",
+      "purchase_of_plant_property_and_equipment": -18976000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_cash_from_investing_activities": -32663000000.0,
+      "net_cash_from_operating_activities": 49196000000.0,
+      "period_ending": "2023-12-31",
+      "purchase_of_plant_property_and_equipment": -19409000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_cash_from_investing_activities": -87601000000.0,
+      "net_cash_from_operating_activities": 37350000000.0,
+      "period_ending": "2022-12-31",
+      "purchase_of_plant_property_and_equipment": -15464000000.0,
+      "reported_currency": "USD"
+    }
+  ],
+  "cik": "0001067983",
+  "income": [
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_income": 67260000000.0,
+      "operating_revenue": 247244000000.0,
+      "period_ending": "2025-12-31",
+      "reported_currency": "USD",
+      "total_interest_expense": 5069000000.0,
+      "total_operating_income": 52971000000.0,
+      "total_revenue": 371444000000.0
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_income": 89561000000.0,
+      "operating_revenue": 249714000000.0,
+      "period_ending": "2024-12-31",
+      "reported_currency": "USD",
+      "total_interest_expense": 5200000000.0,
+      "total_operating_income": 55736000000.0,
+      "total_revenue": 371433000000.0
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_income": 97147000000.0,
+      "operating_revenue": 254906000000.0,
+      "period_ending": "2023-12-31",
+      "reported_currency": "USD",
+      "total_interest_expense": 5003000000.0,
+      "total_operating_income": 45311000000.0,
+      "total_revenue": 364482000000.0
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_income": -21998000000.0,
+      "operating_revenue": 207771000000.0,
+      "period_ending": "2022-12-31",
+      "reported_currency": "USD",
+      "total_interest_expense": 4352000000.0,
+      "total_operating_income": 37399000000.0,
+      "total_revenue": 302020000000.0
+    }
+  ],
+  "profile": {
+    "currency": "USD",
+    "exchange": "NYQ",
+    "longName": "Berkshire Hathaway Inc.",
+    "marketCap": 1000000000000,
+    "quoteType": "EQUITY",
+    "symbol": "BRK-B"
+  },
+  "source": "OpenBB equity/fundamental statements, SEC provider, captured for plan T1",
+  "ticker": "BRK-B"
+}

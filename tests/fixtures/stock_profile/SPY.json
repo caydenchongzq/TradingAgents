@@ -1,0 +1,15 @@
+{
+  "cash": [],
+  "cik": null,
+  "income": [],
+  "profile": {
+    "currency": "USD",
+    "exchange": "PCX",
+    "longName": "SPDR S&P 500 ETF Trust",
+    "marketCap": null,
+    "quoteType": "ETF",
+    "symbol": "SPY"
+  },
+  "source": "OpenBB equity/fundamental statements, SEC provider, captured for plan T1",
+  "ticker": "SPY"
+}

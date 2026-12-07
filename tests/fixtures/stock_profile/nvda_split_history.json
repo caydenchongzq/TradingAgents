@@ -1,0 +1,20 @@
+{
+  "sec_annual": [
+    {"fiscal_year": 2026, "period_end": "2026-01-25", "diluted_eps": 4.9, "diluted_shares": 24514000000, "source": "sec"},
+    {"fiscal_year": 2025, "period_end": "2025-01-26", "diluted_eps": 2.94, "diluted_shares": 24804000000, "source": "sec"},
+    {"fiscal_year": 2024, "period_end": "2024-01-28", "diluted_eps": 11.93, "diluted_shares": 2494000000, "source": "sec"},
+    {"fiscal_year": 2023, "period_end": "2023-01-29", "diluted_eps": 1.74, "diluted_shares": 2507000000, "source": "sec"},
+    {"fiscal_year": 2022, "period_end": "2022-01-30", "diluted_eps": 3.85, "diluted_shares": 2535000000, "source": "sec"},
+    {"fiscal_year": 2021, "period_end": "2021-01-31", "diluted_eps": 6.9, "diluted_shares": 628000000, "source": "sec"}
+  ],
+  "yfinance_annual_eps": [
+    {"fiscal_year": 2026, "period_end": "2026-01-31", "diluted_eps": 4.9, "source": "yfinance"},
+    {"fiscal_year": 2025, "period_end": "2025-01-31", "diluted_eps": 2.94, "source": "yfinance"},
+    {"fiscal_year": 2024, "period_end": "2024-01-31", "diluted_eps": 1.19, "source": "yfinance"},
+    {"fiscal_year": 2023, "period_end": "2023-01-31", "diluted_eps": 0.174, "source": "yfinance"}
+  ],
+  "splits": [
+    {"date": "2021-07-20", "numerator": 4, "denominator": 1, "split_ratio": "4:1"},
+    {"date": "2024-06-10", "numerator": 10, "denominator": 1, "split_ratio": "10:1"}
+  ]
+}

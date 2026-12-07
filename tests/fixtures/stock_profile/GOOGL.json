@@ -1,0 +1,113 @@
+{
+  "cash": [
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_cash_from_investing_activities": -120291000000.0,
+      "net_cash_from_operating_activities": 164713000000.0,
+      "period_ending": "2025-12-31",
+      "purchase_of_plant_property_and_equipment": -91447000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_cash_from_investing_activities": -45536000000.0,
+      "net_cash_from_operating_activities": 125299000000.0,
+      "period_ending": "2024-12-31",
+      "purchase_of_plant_property_and_equipment": -52535000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_cash_from_investing_activities": -27063000000.0,
+      "net_cash_from_operating_activities": 101746000000.0,
+      "period_ending": "2023-12-31",
+      "purchase_of_plant_property_and_equipment": -32251000000.0,
+      "reported_currency": "USD"
+    },
+    {
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_cash_from_investing_activities": -20298000000.0,
+      "net_cash_from_operating_activities": 91495000000.0,
+      "period_ending": "2022-12-31",
+      "purchase_of_plant_property_and_equipment": -31485000000.0,
+      "reported_currency": "USD"
+    }
+  ],
+  "cik": "0001652044",
+  "income": [
+    {
+      "cash_dividends_per_share": 0.83,
+      "diluted_eps": 10.81,
+      "fiscal_period": "FY",
+      "fiscal_year": 2025,
+      "net_income": 132170000000.0,
+      "operating_revenue": 402836000000.0,
+      "period_ending": "2025-12-31",
+      "reported_currency": "USD",
+      "total_gross_profit": 240301000000.0,
+      "total_interest_expense": 736000000.0,
+      "total_operating_income": 129039000000.0,
+      "total_revenue": 402836000000.0,
+      "weighted_ave_diluted_shares_os": 12230000000
+    },
+    {
+      "cash_dividends_per_share": 0.6,
+      "diluted_eps": 8.04,
+      "fiscal_period": "FY",
+      "fiscal_year": 2024,
+      "net_income": 100118000000.0,
+      "operating_revenue": 350018000000.0,
+      "period_ending": "2024-12-31",
+      "reported_currency": "USD",
+      "total_gross_profit": 203712000000.0,
+      "total_interest_expense": 268000000.0,
+      "total_operating_income": 112390000000.0,
+      "total_revenue": 350018000000.0,
+      "weighted_ave_diluted_shares_os": 12447000000
+    },
+    {
+      "cash_dividends_per_share": null,
+      "diluted_eps": 5.8,
+      "fiscal_period": "FY",
+      "fiscal_year": 2023,
+      "net_income": 73795000000.0,
+      "operating_revenue": 307394000000.0,
+      "period_ending": "2023-12-31",
+      "reported_currency": "USD",
+      "total_gross_profit": 174062000000.0,
+      "total_interest_expense": 308000000.0,
+      "total_operating_income": 84293000000.0,
+      "total_revenue": 307394000000.0,
+      "weighted_ave_diluted_shares_os": 12722000000
+    },
+    {
+      "cash_dividends_per_share": null,
+      "diluted_eps": 4.56,
+      "fiscal_period": "FY",
+      "fiscal_year": 2022,
+      "net_income": 59972000000.0,
+      "operating_revenue": 282836000000.0,
+      "period_ending": "2022-12-31",
+      "reported_currency": "USD",
+      "total_gross_profit": 156633000000.0,
+      "total_interest_expense": 357000000.0,
+      "total_operating_income": 74842000000.0,
+      "total_revenue": 282836000000.0,
+      "weighted_ave_diluted_shares_os": 13159000000
+    }
+  ],
+  "profile": {
+    "currency": "USD",
+    "exchange": "NMS",
+    "longName": "Alphabet Inc.",
+    "marketCap": 2000000000000,
+    "quoteType": "EQUITY",
+    "symbol": "GOOGL"
+  },
+  "source": "OpenBB equity/fundamental statements, SEC provider, captured for plan T1",
+  "ticker": "GOOGL"
+}
